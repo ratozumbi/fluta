@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlutaScore — Digitações Sincronizadas</title>
+<script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.9.7/build/opensheetmusicdisplay.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap');
+
+  /* ── DARK MODE (padrão) ── */
+  :root {
+    --bg:         #0d0f14;
+    --surface:    #14171f;
+    --surface2:   #1c1f2b;
+    --border:     #ffffff09;
+    --accent:     #c8f060;
+    --accent2:    #60c8f0;
+    --text:       #e8eaf0;
+    --muted:      #5a5f75;
+    --danger:     #f06060;
+    --good:       #60f0a0;
+    --radius:     12px;
+    --key-open:   #12151e;
+    --key-closed: #c8f060;
+    --key-border: #3a3f55;
+    --tube:       #252940;
+    --tube-hi:    #303560;
+  }
+
+  /* ── LIGHT MODE ── */
+  html.light {
+    --bg:         #f2f4f8;
+    --surface:    #ffffff;
+    --surface2:   #e8eaef;
+    --border:     #00000010;
+    --accent:     #4a7a00;
+    --accent2:    #0068b0;
+    --text:       #1a1c24;
+    --muted:      #8a909f;
+    --danger:     #c0392b;
+    --good:       #1a7a4a;
+    --key-open:   #d8dce6;
+    --key-closed: #4a7a00;
+    --key-border: #a8b0c0;
+    --tube:       #c0c8d8;
+    --tube-hi:    #a8b4c8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 22px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--surface);
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .logo { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .header-status {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.67rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .mic-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .mic-dot.active { background: var(--good); box-shadow: 0 0 8px var(--good); }
+
+  /* Theme toggle button */
+  .theme-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.63rem;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .theme-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .left-panel {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 13px;
+    gap: 14px;
+    overflow-y: auto;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .panel-label {
+    font-size: 0.59rem;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  .note-name-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-align: center;
+    letter-spacing: -1px;
+    min-height: 2.8rem;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .flute-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  /* Tuner */
+  .tuner-bar-track {
+    height: 7px;
+    background: var(--surface2);
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.25s;
+  }
+  .tuner-bar-fill {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 4px;
+    background: var(--accent2);
+    left: 50%;
+    transform: translateX(-50%);
+    transition: left 0.12s ease;
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--accent2);
+  }
+  .tuner-center-mark {
+    position: absolute;
+    left: 50%; top: -1px; bottom: -1px;
+    width: 1px;
+    background: #ffffff20;
+  }
+  .tuner-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.57rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .tuner-cents {
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    text-align: center;
+    color: var(--accent2);
+  }
+  .detected-note-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  /* Comparison */
+  .note-pair {
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr;
+    align-items: center;
+    gap: 5px;
+  }
+  .note-pill {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 7px 3px;
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.59rem;
+    color: var(--muted);
+    transition: background 0.25s;
+  }
+  .note-pill .big {
+    font-size: 1.15rem;
+    display: block;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .note-pill.target .big { color: var(--accent); }
+  .note-pill.detected .big { color: var(--accent2); }
+  .match-icon { font-size: 1rem; text-align: center; }
+
+  /* Buttons */
+  .btn {
+    width: 100%;
+    padding: 8px;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.78rem;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: #0d0f14; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { filter: brightness(0.93); }
+  .btn-xs { padding: 6px 7px; font-size: 0.71rem; border-radius: 8px; }
+  .btn-group { display: flex; gap: 5px; }
+  .btn-group .btn { flex: 1; }
+
+  /* Autoplay button */
+  .btn-autoplay {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    cursor: not-allowed;
+    opacity: 0.45;
+    transition: all 0.2s;
+  }
+  .btn-autoplay.enabled {
+    color: var(--accent2);
+    border-color: var(--accent2);
+    opacity: 1;
+    cursor: pointer;
+  }
+  .btn-autoplay.enabled:hover { filter: brightness(1.08); }
+  .btn-autoplay.active {
+    background: var(--accent2);
+    color: #0d0f14;
+    border-color: var(--accent2);
+    opacity: 1;
+    cursor: pointer;
+    animation: autoplay-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes autoplay-pulse {
+    0%,100% { box-shadow: 0 0 8px #60c8f044; }
+    50%      { box-shadow: 0 0 16px #60c8f099; }
+  }
+
+  /* Hold progress */
+  .hold-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+  }
+  .hold-bar-track {
+    width: 100%;
+    height: 5px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .hold-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent2);
+    border-radius: 3px;
+    transition: width 0.08s linear;
+  }
+  .hold-bar-fill.complete { background: var(--good); box-shadow: 0 0 6px var(--good); }
+  .hold-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .upload-label {
+    display: block;
+    cursor: pointer;
+    width: 100%;
+    padding: 8px;
+    border-radius: var(--radius);
+    border: 1.5px dashed var(--border);
+    text-align: center;
+    font-size: 0.73rem;
+    color: var(--muted);
+    transition: all 0.15s;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+  }
+  .upload-label:hover { border-color: var(--accent); color: var(--accent); }
+  #fileInput { display: none; }
+
+  .alert {
+    background: #f0606015;
+    border: 1px solid #f0606030;
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 0.7rem;
+    color: #f09090;
+    display: none;
+    line-height: 1.4;
+  }
+
+  /* Right panel */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .score-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .tempo-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .tempo-group input[type=range] { accent-color: var(--accent); width: 80px; }
+
+  /* Score container — dark: invert OSMD's black-on-white to white-on-dark */
+  #osmdContainer {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px;
+    background: var(--bg);
+    cursor: pointer;
+    transition: background 0.25s;
+  }
+
+  /* OSMD renders SVG with black ink on white.
+     Dark mode: invert so ink becomes white, background becomes dark.
+     Light mode: keep as-is (black on white). */
+  #osmdContainer svg {
+    filter: invert(1) hue-rotate(180deg);
+    transition: filter 0.25s;
+  }
+  html.light #osmdContainer svg {
+    filter: none;
+  }
+  /* Cursor highlight: invert it back so the accent color shows correctly in dark mode */
+  html:not(.light) #osmdContainer .osmd-cursor {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 13px;
+    color: var(--muted);
+    text-align: center;
+    pointer-events: none;
+  }
+  .placeholder-icon { font-size: 2.6rem; opacity: 0.22; }
+  .placeholder h2 { font-size: 0.95rem; color: var(--text); }
+  .placeholder p { font-size: 0.76rem; line-height: 1.6; max-width: 270px; }
+
+  .bottom-bar {
+    padding: 5px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    display: flex;
+    gap: 16px;
+    flex-shrink: 0;
+    transition: background 0.25s, border-color 0.25s;
+  }
+  .bottom-bar b { color: var(--text); }
+
+  .loading-overlay {
+    position: fixed; inset: 0;
+    background: #0d0f14ee;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 3px solid #ffffff10;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Fluta<span>Score</span></div>
+  <div class="header-right">
+    <div class="header-status">
+      <div class="mic-dot" id="micDot"></div>
+      <span id="micStatus">microfone desligado</span>
+    </div>
+    <button class="theme-btn" id="btnTheme">☀️ Light</button>
+  </div>
+</header>
+
+<div class="main-grid">
+  <div class="left-panel">
+
+    <!-- Digitação -->
+    <div>
+      <div class="panel-label">Digitação — Sistema Böhm</div>
+      <div class="note-name-display" id="targetNoteDisplay">—</div>
+      <div class="flute-wrap">
+        <div style="width:140px;height:220px;display:flex;align-items:center;justify-content:center;">
+          <svg id="fluteSvg" viewBox="0 0 440 140" width="220"
+            style="transform:rotate(90deg);transform-origin:center center;"
+            xmlns="http://www.w3.org/2000/svg">
+
+            <!-- PÉZINHO -->
+            <rect x="336" y="54" width="90" height="32" rx="6" fill="var(--tube)" stroke="var(--key-border)" stroke-width="1.3"/>
+            <!-- TUBO PRINCIPAL -->
+            <rect x="30" y="54" width="309" height="32" rx="0" fill="var(--tube)" stroke="var(--key-border)" stroke-width="1.3"/>
+            <!-- CABEÇA -->
+            <rect x="6" y="54" width="32" height="32" rx="12" fill="var(--tube-hi)" stroke="var(--key-border)" stroke-width="1.3"/>
+            <!-- Furo embocadura -->
+            <ellipse cx="22" cy="70" rx="8" ry="5" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.5"/>
+            <text x="22" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="6.5" fill="var(--muted)">emb.</text>
+            <!-- Divisória -->
+            <line x1="232" y1="46" x2="232" y2="94" stroke="#ffffff12" stroke-width="1" stroke-dasharray="3,3"/>
+
+            <!-- MÃO ESQUERDA -->
+            <ellipse id="kThumbB" cx="72" cy="38" rx="10" ry="7" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.5"/>
+            <text x="72" y="24" text-anchor="middle" font-family="Space Mono,monospace" font-size="7" fill="var(--muted)">B</text>
+            <line x1="72" y1="45" x2="72" y2="54" stroke="var(--key-border)" stroke-width="1.2"/>
+
+            <rect id="kThumbBb" x="84" y="30" width="16" height="10" rx="4" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.2"/>
+            <text x="92" y="24" text-anchor="middle" font-family="Space Mono,monospace" font-size="7" fill="var(--muted)">Bb</text>
+
+            <circle id="kL1" cx="122" cy="70" r="11" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="2"/>
+            <text x="122" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="7.5" fill="var(--muted)">L1</text>
+
+            <circle id="kL2" cx="158" cy="70" r="11" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="2"/>
+            <text x="158" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="7.5" fill="var(--muted)">L2</text>
+
+            <circle id="kL3" cx="194" cy="70" r="11" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="2"/>
+            <text x="194" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="7.5" fill="var(--muted)">L3</text>
+
+            <ellipse id="kGsharp" cx="212" cy="96" rx="10" ry="7" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.4"/>
+            <text x="212" y="113" text-anchor="middle" font-family="Space Mono,monospace" font-size="6.5" fill="var(--muted)">G#</text>
+
+            <!-- MÃO DIREITA -->
+            <circle id="kR1" cx="252" cy="70" r="11" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="2"/>
+            <text x="252" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="7.5" fill="var(--muted)">R1</text>
+
+            <ellipse id="kBbTrill" cx="268" cy="40" rx="10" ry="6" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.3"/>
+            <line x1="268" y1="46" x2="268" y2="54" stroke="var(--key-border)" stroke-width="1"/>
+            <text x="268" y="28" text-anchor="middle" font-family="Space Mono,monospace" font-size="6.5" fill="var(--muted)">Bb</text>
+
+            <rect id="kDtrill" x="272" y="46" width="14" height="9" rx="3" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.2"/>
+            <text x="279" y="43" text-anchor="middle" font-family="Space Mono,monospace" font-size="5.5" fill="var(--muted)">D</text>
+
+            <circle id="kR2" cx="296" cy="70" r="11" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="2"/>
+            <text x="296" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="7.5" fill="var(--muted)">R2</text>
+
+            <rect id="kDsharpTrill" x="305" y="46" width="14" height="9" rx="3" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.2"/>
+            <text x="312" y="43" text-anchor="middle" font-family="Space Mono,monospace" font-size="5.5" fill="var(--muted)">D#</text>
+
+            <circle id="kR3" cx="326" cy="70" r="11" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="2"/>
+            <text x="326" y="96" text-anchor="middle" font-family="Space Mono,monospace" font-size="7.5" fill="var(--muted)">R3</text>
+
+            <!-- PÉZINHO -->
+            <ellipse id="kEb" cx="354" cy="44" rx="10" ry="7" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.4"/>
+            <line x1="354" y1="51" x2="354" y2="54" stroke="var(--key-border)" stroke-width="1"/>
+            <text x="354" y="32" text-anchor="middle" font-family="Space Mono,monospace" font-size="6.5" fill="var(--muted)">Eb</text>
+
+            <ellipse id="kCsharpLow" cx="378" cy="70" rx="9" ry="6" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.3"/>
+            <text x="378" y="88" text-anchor="middle" font-family="Space Mono,monospace" font-size="6" fill="var(--muted)">C#</text>
+
+            <ellipse id="kClow" cx="406" cy="70" rx="9" ry="6" fill="var(--key-open)" stroke="var(--key-border)" stroke-width="1.3"/>
+            <text x="406" y="88" text-anchor="middle" font-family="Space Mono,monospace" font-size="6" fill="var(--muted)">C</text>
+          </svg>
+        </div>
+        <div style="font-family:'Space Mono',monospace;font-size:0.57rem;color:var(--muted);text-align:center;">
+          <span style="color:var(--key-closed)">●</span> fechado &nbsp;○ aberto
+        </div>
+      </div>
+    </div>
+
+    <!-- Afinador -->
+    <div>
+      <div class="panel-label">Afinador</div>
+      <div class="tuner-cents" id="centsDisplay">— ¢</div>
+      <div class="tuner-bar-track">
+        <div class="tuner-center-mark"></div>
+        <div class="tuner-bar-fill" id="tunerBar"></div>
+      </div>
+      <div class="tuner-labels"><span>-50¢</span><span>0</span><span>+50¢</span></div>
+      <div class="detected-note-label" id="detectedDisplay">detectada: —</div>
+    </div>
+
+    <!-- Comparação -->
+    <div>
+      <div class="panel-label">Comparação</div>
+      <div class="note-pair">
+        <div class="note-pill target">
+          <span class="big" id="cmpTarget">—</span>partitura
+        </div>
+        <div class="match-icon" id="matchIcon">—</div>
+        <div class="note-pill detected">
+          <span class="big" id="cmpDetected">—</span>tocada
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles -->
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div class="panel-label">Controles</div>
+      <div class="alert" id="alertMsg"></div>
+      <label class="upload-label" for="fileInput">📂 Abrir MusicXML</label>
+      <input type="file" id="fileInput" accept=".xml,.musicxml,.mxl">
+      <div class="btn-group">
+        <button class="btn btn-primary btn-xs" id="btnPlay">▶ Play</button>
+        <button class="btn btn-autoplay btn-xs" id="btnAutoplay" title="Ative o microfone para usar o Autoplay">🎧 Auto</button>
+        <button class="btn btn-secondary btn-xs" id="btnPause">⏸</button>
+        <button class="btn btn-secondary btn-xs" id="btnStop">⏹</button>
+      </div>
+      <div class="hold-progress-wrap" id="holdProgressWrap" style="display:none;">
+        <div class="hold-bar-track">
+          <div class="hold-bar-fill" id="holdBarFill"></div>
+        </div>
+        <div class="hold-label" id="holdLabel">aguardando nota…</div>
+      </div>
+      <button class="btn btn-secondary btn-xs" id="btnMic">🎙 Ligar microfone</button>
+      <button class="btn btn-secondary btn-xs" id="btnDemo">🎵 Demo — Escala de Dó</button>
+    </div>
+
+  </div>
+
+  <!-- DIREITA -->
+  <div class="right-panel">
+    <div class="score-toolbar">
+      <span style="font-size:0.72rem;color:var(--muted);font-family:'Space Mono',monospace" id="scoreTitle">nenhuma partitura carregada</span>
+      <div class="tempo-group">
+        <span>♩=</span>
+        <input type="range" id="tempoSlider" min="40" max="200" value="80">
+        <span id="tempoVal">80</span>
+      </div>
+    </div>
+    <div id="osmdContainer">
+      <div class="placeholder">
+        <div class="placeholder-icon">🎼</div>
+        <h2>FlutaScore</h2>
+        <p>Abra um arquivo MusicXML ou carregue a demo para ver as digitações da flauta transversal (sistema Böhm) sincronizadas com a partitura.</p>
+        <p style="margin-top:6px;font-size:0.68rem;color:var(--muted)">Clique na partitura para avançar nota a nota.</p>
+      </div>
+    </div>
+    <div class="bottom-bar">
+      <span>OSMD <b>1.9.7</b></span>
+      <span>Nota: <b id="cursorPos">—</b></span>
+      <span>BPM: <b id="bpmDisplay">—</b></span>
+      <span>Böhm · C4–G6</span>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <span style="font-family:'Space Mono',monospace;font-size:0.73rem;color:var(--muted)">carregando partitura…</span>
+</div>
+
+<script>
+/**
+ * FlutaScore — Transverse Flute Practice Tool
+ *
+ * Architecture overview:
+ *  1. FINGERING DATABASE   — maps note keys (e.g. "G4") to Böhm-system key states
+ *  2. SCORE ENGINE (OSMD)  — loads MusicXML, renders the score, drives the cursor
+ *  3. PLAYBACK             — metronome-driven cursor advance at the chosen BPM
+ *  4. AUTOPLAY             — mic-driven cursor advance: moves only when the played
+ *                            note matches the score note, then waits for release
+ *  5. PITCH DETECTION      — Web Audio API autocorrelation to find the played note
+ *  6. TUNER                — displays deviation in cents from equal temperament
+ *  7. THEME                — toggles light/dark CSS class on <html>
+ */
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  1. FINGERING DATABASE
+//
+//  Each entry maps a note name (e.g. "G4") to an object with one boolean per
+//  physical key on the Böhm-system flute. 1 = key pressed/hole covered, 0 = open.
+//
+//  Key layout (left hand → right hand → foot joint):
+//    thumbB       — left thumb, B natural lever (primary register key)
+//    thumbBb      — left thumb, Bb lever (alternative register key for C5)
+//    leftIndex    — left index finger  (C key ring)
+//    leftMiddle   — left middle finger (A key ring)
+//    leftRing     — left ring finger   (G key ring)
+//    leftPinkyGs  — left pinky         (G# key)
+//    rightIndex   — right index finger (F key ring)
+//    rightBbTrill — right Bb trill key (above right index)
+//    rightDTrill  — right D  trill key (between right index and middle)
+//    rightMiddle  — right middle finger (E key ring)
+//    rightDsTrill — right D# trill key (between right middle and ring)
+//    rightRing    — right ring finger  (D key ring)
+//    footEb       — right pinky, foot joint Eb key
+//    footCsharp   — right pinky, foot joint C# key
+//    footC        — right pinky, foot joint C  key
+//
+//  Sources: Woodwind Fingering Guide (wfg.woodwind.org),
+//           Trevor Wye "A Practice Book for the Flute"
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Shorthand constructor for a fingering object.
+ * Arguments are positional — order matches KEY_ORDER below.
+ */
+function makeFingering(
+  thumbB, thumbBb,
+  leftIndex, leftMiddle, leftRing, leftPinkyGs,
+  rightIndex, rightBbTrill, rightDTrill, rightMiddle, rightDsTrill, rightRing,
+  footEb, footCsharp, footC
+) {
+  return {
+    thumbB, thumbBb,
+    leftIndex, leftMiddle, leftRing, leftPinkyGs,
+    rightIndex, rightBbTrill, rightDTrill, rightMiddle, rightDsTrill, rightRing,
+    footEb, footCsharp, footC,
+  };
+}
+
+// Alias: makeFingering is verbose in the table — use a short local alias
+const mf = makeFingering;
+
+/**
+ * Fingering table.
+ * Key = note name string ("C4", "G#5", etc.)
+ * Value = fingering object from makeFingering()
+ *
+ * 1st octave (C4–B4): standard open-hole fingerings, foot Eb always present
+ * 2nd octave (C5–B5): same holes as 1st, overblown; C5 uses thumbBb instead of thumbB
+ * 3rd octave (C6–G6): harmonic fingerings differ significantly from lower octaves
+ */
+const FINGERING_TABLE = {
+  // ── 1st Octave ──────────────────────────────── tB tBb Li Lm Lr Lg  Ri RbT RDT Rm RdT Rr  Eb Cs  C
+  'C4':  mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  0,  1,  1,  0,  1),
+  'C#4': mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  0,  1,  1,  1,  0),
+  'D4':  mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  0,  0,  1,  0,  0),
+  'D#4': mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  1,  0,  1,  0,  0),
+  'E4':  mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  0,  0,  0,  1,  0,  0),
+  'F4':  mf( 1, 0,  1,  1,  1,  0,  0,  0,  0,  1,  0,  1,  1,  0,  0),
+  'F#4': mf( 1, 0,  1,  1,  1,  0,  0,  0,  0,  1,  0,  0,  1,  0,  0),
+  'G4':  mf( 1, 0,  1,  1,  1,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'G#4': mf( 1, 0,  1,  1,  1,  1,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'A4':  mf( 1, 0,  1,  1,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'A#4': mf( 1, 0,  1,  1,  0,  0,  1,  1,  0,  0,  0,  0,  1,  0,  0),
+  'B4':  mf( 1, 0,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  // ── 2nd Octave (same holes, higher air speed; C5 flips thumb key) ──────────
+  'C5':  mf( 0, 1,  1,  1,  1,  0,  1,  0,  0,  1,  0,  1,  1,  0,  0),
+  'C#5': mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  0,  1,  1,  1,  0),
+  'D5':  mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  0,  0,  1,  0,  0),
+  'D#5': mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  1,  1,  0,  1,  0,  0),
+  'E5':  mf( 1, 0,  1,  1,  1,  0,  1,  0,  0,  0,  0,  0,  1,  0,  0),
+  'F5':  mf( 1, 0,  1,  1,  1,  0,  0,  0,  0,  1,  0,  1,  1,  0,  0),
+  'F#5': mf( 1, 0,  1,  1,  1,  0,  0,  0,  0,  1,  0,  0,  1,  0,  0),
+  'G5':  mf( 1, 0,  1,  1,  1,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'G#5': mf( 1, 0,  1,  1,  1,  1,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'A5':  mf( 1, 0,  1,  1,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'A#5': mf( 1, 0,  1,  1,  0,  0,  1,  1,  0,  0,  0,  0,  1,  0,  0),
+  'B5':  mf( 1, 0,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  // ── 3rd Octave (harmonic fingerings — fewer holes covered) ──────────────────
+  'C6':  mf( 0, 1,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'C#6': mf( 1, 0,  0,  1,  1,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0),
+  'D6':  mf( 1, 0,  1,  1,  1,  0,  0,  1,  0,  0,  0,  0,  0,  0,  0),
+  'D#6': mf( 1, 0,  1,  1,  0,  0,  0,  0,  1,  0,  0,  0,  0,  0,  0),
+  'E6':  mf( 1, 0,  1,  0,  1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0),
+  'F6':  mf( 1, 0,  1,  1,  0,  0,  0,  1,  0,  0,  0,  0,  0,  0,  0),
+  'F#6': mf( 1, 0,  1,  0,  0,  0,  1,  0,  0,  0,  0,  0,  0,  0,  0),
+  'G6':  mf( 1, 0,  0,  1,  0,  0,  0,  0,  0,  1,  0,  0,  0,  0,  0),
+};
+
+/**
+ * Enharmonic equivalents — maps flat spellings to their sharp equivalents
+ * so the fingering table only needs one entry per physical pitch.
+ * e.g. "Bb4" → "A#4", "Db5" → "C#5"
+ */
+const ENHARMONIC_ALIASES = {
+  'Db4':'C#4', 'Eb4':'D#4', 'Gb4':'F#4', 'Ab4':'G#4', 'Bb4':'A#4',
+  'Db5':'C#5', 'Eb5':'D#5', 'Gb5':'F#5', 'Ab5':'G#5', 'Bb5':'A#5',
+  'Db6':'C#6', 'Eb6':'D#6', 'Gb6':'F#6', 'Ab6':'G#6',
+};
+
+/**
+ * Maps each SVG element id (in the flute diagram) to the matching
+ * property name in a fingering object.
+ */
+const SVG_KEY_TO_FINGERING_PROP = {
+  kThumbB:      'thumbB',
+  kThumbBb:     'thumbBb',
+  kL1:          'leftIndex',
+  kL2:          'leftMiddle',
+  kL3:          'leftRing',
+  kGsharp:      'leftPinkyGs',
+  kR1:          'rightIndex',
+  kBbTrill:     'rightBbTrill',
+  kDtrill:      'rightDTrill',
+  kR2:          'rightMiddle',
+  kDsharpTrill: 'rightDsTrill',
+  kR3:          'rightRing',
+  kEb:          'footEb',
+  kCsharpLow:   'footCsharp',
+  kClow:        'footC',
+};
+
+/**
+ * Updates the SVG flute diagram to reflect the fingering for the given note.
+ * Closed keys get the accent fill color + a glow filter.
+ * Unknown notes (outside the table) reset all keys to open.
+ *
+ * @param {string|null} noteKey — e.g. "G4", "A#5", null to reset
+ */
+function renderFingering(noteKey) {
+  // Resolve enharmonic alias (e.g. "Bb4" → "A#4")
+  const resolvedKey = ENHARMONIC_ALIASES[noteKey] || noteKey;
+  const fingering = FINGERING_TABLE[resolvedKey] || null;
+
+  for (const [svgElementId, fingeringProp] of Object.entries(SVG_KEY_TO_FINGERING_PROP)) {
+    const svgElement = document.getElementById(svgElementId);
+    if (!svgElement) continue;
+
+    const isKeyClosed = fingering ? (fingering[fingeringProp] === 1) : false;
+    svgElement.setAttribute('fill', isKeyClosed ? 'var(--key-closed)' : 'var(--key-open)');
+
+    if (isKeyClosed) {
+      svgElement.setAttribute('filter', 'drop-shadow(0 0 5px #c8f06099)');
+    } else {
+      svgElement.removeAttribute('filter');
+    }
+  }
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  2. SCORE ENGINE (OSMD)
+//
+//  OpenSheetMusicDisplay (OSMD) renders MusicXML as SVG and provides a Cursor
+//  that walks through each note event. We create a fresh OSMD instance each
+//  time a score is loaded (required by the library's API).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The active OSMD instance, or null before the first score is loaded. */
+let scoreRenderer = null;
+
+/** setInterval handle used by the metronome playback mode. */
+let playbackTimer = null;
+
+/** Current tempo in beats per minute. */
+let beatsPerMinute = 80;
+
+/** Whether metronome playback is currently running. */
+let isPlaybackActive = false;
+
+/** The #osmdContainer div — cleared and reused on each load. */
+const scoreContainer = document.getElementById('osmdContainer');
+
+/**
+ * Creates a new OSMD instance attached to #osmdContainer.
+ * Must be called after clearing the container's innerHTML.
+ */
+async function initScoreRenderer() {
+  scoreRenderer = new opensheetmusicdisplay.OpenSheetMusicDisplay('osmdContainer', {
+    backend: 'svg',
+    drawTitle: true,
+    drawSubtitle: true,
+    autoResize: true,
+    followCursor: true,
+    coloringEnabled: true,
+  });
+}
+
+/**
+ * Loads and renders a MusicXML document, then positions the cursor at
+ * the first note. The cursor info update is deferred by two animation
+ * frames to allow OSMD's iterator to fully initialize after rendering.
+ *
+ * @param {string} xmlString — raw MusicXML content
+ * @param {string} title     — display title shown in the toolbar
+ */
+async function loadScore(xmlString, title) {
+  document.getElementById('loadingOverlay').style.display = 'flex';
+  scoreContainer.innerHTML = '';
+
+  await initScoreRenderer();
+
+  try {
+    await scoreRenderer.load(xmlString);
+    scoreRenderer.render();
+    scoreRenderer.cursor.show();
+
+    // OSMD's cursor iterator is not ready synchronously after render().
+    // Two rAF calls ensure the browser has completed layout before we read
+    // the first note from NotesUnderCursor().
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => syncCursorToUI())
+    );
+
+    document.getElementById('scoreTitle').textContent = title || 'partitura carregada';
+    showAlert('');
+  } catch (error) {
+    showAlert('Erro ao carregar partitura: ' + error.message);
+  }
+
+  document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+/**
+ * Reads the note currently under the OSMD cursor and returns it as a
+ * standard note key string like "C4", "G#5", or "Bb3".
+ *
+ * Strategy:
+ *  1. Try Pitch.toString() — OSMD formats it as "C4", "G#4", "Bb5", etc.
+ *  2. Fall back to Pitch.halfTone — absolute semitones above C0, unambiguous.
+ *
+ * @returns {string|null} note key, or null if cursor is empty / at a rest
+ */
+function getNoteKeyAtCursor() {
+  if (!scoreRenderer?.cursor) return null;
+
+  try {
+    const notesUnderCursor = scoreRenderer.cursor.NotesUnderCursor();
+    if (!notesUnderCursor?.length) return null;
+
+    const firstNote = notesUnderCursor[0];
+    if (!firstNote?.Pitch) return null; // rest or unpitched note
+
+    // Strategy 1: use OSMD's own formatted string (most reliable)
+    if (typeof firstNote.Pitch.toString === 'function') {
+      const pitchString = firstNote.Pitch.toString(); // e.g. "G4", "A#5"
+      if (pitchString && /^[A-G][#b]?\d$/.test(pitchString.trim())) {
+        return pitchString.trim();
+      }
+    }
+
+    // Strategy 2: derive from halfTone (semitones above C0; C4 = 48)
+    const CHROMATIC_SCALE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    const halfTone = firstNote.Pitch.halfTone ?? firstNote.Pitch.getHalfTone?.();
+    if (halfTone != null) {
+      const octave    = Math.floor(halfTone / 12);
+      const pitchClass = halfTone % 12;
+      return CHROMATIC_SCALE[pitchClass] + octave;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Syncs all UI elements that depend on the current cursor position:
+ * the note name display, the comparison panel, the fingering diagram,
+ * and the match indicator.
+ */
+function syncCursorToUI() {
+  if (!scoreRenderer?.cursor) return;
+
+  const noteKey = getNoteKeyAtCursor();
+  const displayText = noteKey || '—';
+
+  document.getElementById('targetNoteDisplay').textContent = displayText;
+  document.getElementById('cmpTarget').textContent = displayText;
+  document.getElementById('cursorPos').textContent = displayText;
+
+  renderFingering(noteKey);
+  updateMatchIndicator();
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  3. PLAYBACK (metronome mode)
+//
+//  A simple setInterval advances the cursor once per beat. The interval
+//  duration is derived from the current BPM: msPerBeat = (60 / bpm) * 1000.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Starts metronome playback from the current cursor position. */
+function startPlayback() {
+  if (!scoreRenderer) return;
+
+  stopAutoplay(); // autoplay and playback are mutually exclusive
+  isPlaybackActive = true;
+
+  const msPerBeat = (60 / beatsPerMinute) * 1000;
+
+  playbackTimer = setInterval(() => {
+    if (!scoreRenderer.cursor.Iterator.EndReached) {
+      scoreRenderer.cursor.next();
+      syncCursorToUI();
+    } else {
+      stopPlayback(); // reached end of score
+    }
+  }, msPerBeat);
+
+  document.getElementById('bpmDisplay').textContent = beatsPerMinute;
+}
+
+/** Pauses playback without resetting the cursor position. */
+function pausePlayback() {
+  clearInterval(playbackTimer);
+  isPlaybackActive = false;
+}
+
+/** Stops playback and rewinds the cursor to the beginning of the score. */
+function stopPlayback() {
+  clearInterval(playbackTimer);
+  isPlaybackActive = false;
+  stopAutoplay();
+
+  if (scoreRenderer) {
+    scoreRenderer.cursor.reset();
+    syncCursorToUI();
+  }
+
+  document.getElementById('bpmDisplay').textContent = '—';
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  4. AUTOPLAY (mic-driven score following)
+//
+//  The autoplay loop runs on every animation frame (via requestAnimationFrame).
+//  It reads the current target note from the comparison panel and the detected
+//  note from the pitch detector. When they match, the cursor advances one note.
+//  After advancing, it waits for a mismatch ("note released") before it can
+//  advance again — preventing a single long-held note from skipping multiple
+//  steps.
+//
+//  State machine:
+//    LISTENING          → detects a match → advances cursor → WAITING_FOR_RELEASE
+//    WAITING_FOR_RELEASE → detects a mismatch               → LISTENING
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Whether autoplay mode is currently running. */
+let isAutoplayActive = false;
+
+/** requestAnimationFrame handle for the autoplay loop. */
+let autoplayAnimationFrame = null;
+
+/**
+ * When true, a match just triggered an advance. The loop holds here
+ * until the player stops playing the matched note, preventing the same
+ * sustained note from advancing multiple times.
+ */
+let autoplayWaitingForNoteRelease = false;
+
+/** Starts autoplay mode. Requires an active microphone. */
+function startAutoplay() {
+  if (!scoreRenderer || !isMicrophoneActive) return;
+
+  pausePlayback(); // stop metronome if running
+
+  isAutoplayActive = true;
+  autoplayWaitingForNoteRelease = false;
+
+  // Show the progress bar / status label
+  document.getElementById('holdProgressWrap').style.display = 'flex';
+  document.getElementById('holdLabel').textContent = 'toque a nota…';
+  document.getElementById('holdBarFill').style.width = '0%';
+  document.getElementById('bpmDisplay').textContent = 'AUTO';
+
+  refreshAutoplayButton();
+  runAutoplayLoop();
+}
+
+/** Stops autoplay mode and hides the progress bar. */
+function stopAutoplay() {
+  isAutoplayActive = false;
+
+  if (autoplayAnimationFrame) {
+    cancelAnimationFrame(autoplayAnimationFrame);
+    autoplayAnimationFrame = null;
+  }
+
+  autoplayWaitingForNoteRelease = false;
+
+  document.getElementById('holdProgressWrap').style.display = 'none';
+  document.getElementById('holdBarFill').style.width = '0%';
+  document.getElementById('holdBarFill').classList.remove('complete');
+
+  refreshAutoplayButton();
+}
+
+/** Syncs the Auto button visual state to the current isAutoplayActive flag. */
+function refreshAutoplayButton() {
+  document.getElementById('btnAutoplay').classList.toggle('active', isAutoplayActive);
+}
+
+/**
+ * Core autoplay loop — runs once per animation frame.
+ *
+ * Reads target (from score) and detected (from mic) notes,
+ * normalizes enharmonics, and drives the state machine.
+ */
+function runAutoplayLoop() {
+  if (!isAutoplayActive) return;
+
+  const targetNote   = document.getElementById('cmpTarget').textContent;
+  const detectedNote = document.getElementById('cmpDetected').textContent;
+
+  // Normalize enharmonic equivalents before comparing:
+  // e.g. "Bb4" and "A#4" represent the same pitch — treat them as equal.
+  // Octave number is intentionally preserved so "G4" ≠ "G5".
+  const normalizeNote = (note) => note.replace('b', '#').toUpperCase();
+
+  const notesArePresent = targetNote !== '—' && detectedNote !== '—';
+  const notesMatch = notesArePresent &&
+    normalizeNote(targetNote) === normalizeNote(detectedNote);
+
+  const progressBar   = document.getElementById('holdBarFill');
+  const statusLabel   = document.getElementById('holdLabel');
+
+  if (autoplayWaitingForNoteRelease) {
+    // ── WAITING_FOR_RELEASE state ──────────────────────────────────────────
+    // A note was just advanced. Stay here until the player changes notes
+    // (or goes silent), then transition back to LISTENING.
+    if (!notesMatch) {
+      autoplayWaitingForNoteRelease = false;
+      progressBar.style.width = '0%';
+      progressBar.classList.remove('complete');
+      statusLabel.textContent = 'toque a nota…';
+    } else {
+      statusLabel.textContent = 'solte a nota…';
+    }
+
+  } else {
+    // ── LISTENING state ────────────────────────────────────────────────────
+    // Waiting for the player to play the correct note.
+    if (notesMatch) {
+      // Correct note detected → advance the cursor immediately
+      progressBar.style.width = '100%';
+      progressBar.classList.add('complete');
+      statusLabel.textContent = '✓ avançando…';
+
+      if (!scoreRenderer.cursor.Iterator.EndReached) {
+        scoreRenderer.cursor.next();
+        syncCursorToUI();
+      } else {
+        // End of score reached
+        stopAutoplay();
+        document.getElementById('bpmDisplay').textContent = '—';
+        return;
+      }
+
+      // Transition to WAITING_FOR_RELEASE
+      autoplayWaitingForNoteRelease = true;
+
+    } else {
+      // Wrong note or silence — show what note the player should play
+      progressBar.style.width = '0%';
+      progressBar.classList.remove('complete');
+      statusLabel.textContent = targetNote === '—'
+        ? 'aguardando nota…'
+        : `toque: ${targetNote}`;
+    }
+  }
+
+  autoplayAnimationFrame = requestAnimationFrame(runAutoplayLoop);
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  5. PITCH DETECTION  (Web Audio API — autocorrelation)
+//
+//  The microphone signal is captured via getUserMedia, fed into an
+//  AnalyserNode, and the autocorrelation algorithm estimates the fundamental
+//  frequency. That frequency is then converted to a MIDI note number and
+//  a note name string.
+//
+//  Autocorrelation works by computing the dot product of the signal with
+//  a delayed copy of itself. The delay at which the dot product peaks
+//  corresponds to one period of the fundamental frequency.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Web Audio API context (created on first mic activation). */
+let audioContext = null;
+
+/** AnalyserNode connected to the microphone source. */
+let analyserNode = null;
+
+/** The active MediaStream from getUserMedia. */
+let microphoneStream = null;
+
+/** requestAnimationFrame handle for the pitch detection loop. */
+let pitchDetectionFrame = null;
+
+/** Whether the microphone is currently active. */
+let isMicrophoneActive = false;
+
+/** Chromatic note names in semitone order (C=0 … B=11). */
+const CHROMATIC_NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+/**
+ * Converts a frequency in Hz to a note object using equal temperament
+ * (A4 = 440 Hz as reference).
+ *
+ * MIDI note number formula: midi = 69 + 12 * log2(freq / 440)
+ * Cents deviation: how far the frequency is from the nearest semitone.
+ *
+ * @param {number} frequencyHz
+ * @returns {{ note: string, cents: number, midiNumber: number } | null}
+ */
+function frequencyToNote(frequencyHz) {
+  if (frequencyHz <= 0) return null;
+
+  const semitonesFromA4 = 12 * Math.log2(frequencyHz / 440);
+  const midiNumber      = Math.round(semitonesFromA4) + 69;
+  const noteName        = CHROMATIC_NOTE_NAMES[((midiNumber % 12) + 12) % 12];
+  const octaveNumber    = Math.floor(midiNumber / 12) - 1;
+  const centsDeviation  = Math.round((semitonesFromA4 - Math.round(semitonesFromA4)) * 100);
+
+  return {
+    note: noteName + octaveNumber,
+    cents: centsDeviation,
+    midiNumber,
+  };
+}
+
+/**
+ * Estimates the fundamental frequency of the audio signal in the buffer
+ * using the McLeod Pitch Method (simplified autocorrelation variant).
+ *
+ * Steps:
+ *  1. Compute RMS — reject silence below a threshold.
+ *  2. Trim the buffer edges where the signal is near zero (avoids edge artefacts).
+ *  3. Compute the autocorrelation function (ACF).
+ *  4. Find the first peak of the ACF after the initial dip — that lag is T0
+ *     (one period of the fundamental).
+ *  5. Refine T0 with parabolic interpolation for sub-sample accuracy.
+ *  6. Return sampleRate / T0 as the estimated frequency.
+ *
+ * @param {Float32Array} audioBuffer   — time-domain PCM samples
+ * @param {number}       sampleRate    — e.g. 44100 or 48000
+ * @returns {number} estimated frequency in Hz, or -1 if signal is too quiet
+ */
+function estimateFundamentalFrequency(audioBuffer, sampleRate) {
+  const bufferLength = audioBuffer.length;
+
+  // 1. RMS energy check — reject silence
+  let rms = 0;
+  for (let i = 0; i < bufferLength; i++) rms += audioBuffer[i] * audioBuffer[i];
+  rms = Math.sqrt(rms / bufferLength);
+  if (rms < 0.01) return -1; // too quiet
+
+  // 2. Trim near-zero edges
+  const zeroCrossingThreshold = 0.2;
+  let trimStart = 0;
+  let trimEnd   = bufferLength - 1;
+  for (let i = 0; i < bufferLength / 2; i++) {
+    if (Math.abs(audioBuffer[i]) < zeroCrossingThreshold) { trimStart = i; break; }
+  }
+  for (let i = 1; i < bufferLength / 2; i++) {
+    if (Math.abs(audioBuffer[bufferLength - i]) < zeroCrossingThreshold) { trimEnd = bufferLength - i; break; }
+  }
+
+  const trimmedBuffer = audioBuffer.slice(trimStart, trimEnd);
+  const trimmedLength = trimmedBuffer.length;
+
+  // 3. Autocorrelation function
+  const acf = new Array(trimmedLength).fill(0);
+  for (let lag = 0; lag < trimmedLength; lag++) {
+    for (let i = 0; i < trimmedLength - lag; i++) {
+      acf[lag] += trimmedBuffer[i] * trimmedBuffer[i + lag];
+    }
+  }
+
+  // 4. Skip the initial peak at lag=0, find the first valley, then the first
+  //    subsequent peak (that peak lag = one period T0)
+  let lagAtFirstValley = 0;
+  while (acf[lagAtFirstValley] > acf[lagAtFirstValley + 1]) lagAtFirstValley++;
+
+  let peakValue = -1;
+  let peakLag   = -1;
+  for (let lag = lagAtFirstValley; lag < trimmedLength; lag++) {
+    if (acf[lag] > peakValue) { peakValue = acf[lag]; peakLag = lag; }
+  }
+
+  // 5. Parabolic interpolation for sub-sample accuracy
+  let refinedT0 = peakLag;
+  const acfBefore = acf[peakLag - 1];
+  const acfAt     = acf[peakLag];
+  const acfAfter  = acf[peakLag + 1];
+  const parabolaA = (acfBefore + acfAfter - 2 * acfAt) / 2;
+  const parabolaB = (acfAfter - acfBefore) / 2;
+  if (parabolaA) refinedT0 -= parabolaB / (2 * parabolaA);
+
+  // 6. Period → frequency
+  return sampleRate / refinedT0;
+}
+
+/** Requests microphone access and starts the pitch detection loop. */
+async function startMicrophone() {
+  try {
+    microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioContext  = new AudioContext();
+    analyserNode  = audioContext.createAnalyser();
+    analyserNode.fftSize = 2048;
+
+    const micSource = audioContext.createMediaStreamSource(microphoneStream);
+    micSource.connect(analyserNode);
+
+    isMicrophoneActive = true;
+
+    // Update UI
+    document.getElementById('micDot').classList.add('active');
+    document.getElementById('micStatus').textContent = 'microfone ativo';
+    document.getElementById('btnMic').textContent = '🔇 Desligar microfone';
+
+    // Unlock the autoplay button
+    const autoplayBtn = document.getElementById('btnAutoplay');
+    autoplayBtn.classList.add('enabled');
+    autoplayBtn.title = 'Autoplay — avança quando a nota certa for tocada';
+
+    startPitchDetectionLoop();
+
+  } catch (error) {
+    showAlert('Microfone: ' + error.message);
+  }
+}
+
+/** Stops the microphone and cleans up audio resources. */
+function stopMicrophone() {
+  if (pitchDetectionFrame) cancelAnimationFrame(pitchDetectionFrame);
+  microphoneStream?.getTracks().forEach(track => track.stop());
+  audioContext?.close();
+
+  isMicrophoneActive = false;
+  stopAutoplay();
+
+  // Reset UI
+  document.getElementById('micDot').classList.remove('active');
+  document.getElementById('micStatus').textContent = 'microfone desligado';
+  document.getElementById('btnMic').textContent = '🎙 Ligar microfone';
+
+  // Disable the autoplay button
+  const autoplayBtn = document.getElementById('btnAutoplay');
+  autoplayBtn.classList.remove('enabled', 'active');
+  autoplayBtn.title = 'Ative o microfone para usar o Autoplay';
+
+  // Clear pitch / tuner / comparison displays
+  document.getElementById('centsDisplay').textContent = '— ¢';
+  document.getElementById('detectedDisplay').textContent = 'detectada: —';
+  document.getElementById('cmpDetected').textContent = '—';
+  document.getElementById('matchIcon').textContent = '—';
+  document.getElementById('tunerBar').style.left = '50%';
+}
+
+/**
+ * Continuous pitch detection loop using requestAnimationFrame.
+ * On each frame: reads audio samples → estimates frequency → updates tuner
+ * display, detected-note label, and comparison panel.
+ */
+function startPitchDetectionLoop() {
+  const sampleBuffer = new Float32Array(analyserNode.fftSize);
+
+  function detectFrame() {
+    analyserNode.getFloatTimeDomainData(sampleBuffer);
+
+    const frequency = estimateFundamentalFrequency(sampleBuffer, audioContext.sampleRate);
+
+    // Only update UI if a valid pitch was detected (freq > 60 Hz to avoid subharmonic noise)
+    if (frequency > 60) {
+      const result = frequencyToNote(frequency);
+      if (result) {
+        const { note, cents } = result;
+
+        // Tuner bar: maps ±50 cents to 0–100% horizontal position
+        const tunerBarPercent = Math.max(0, Math.min(100, 50 + cents));
+        document.getElementById('centsDisplay').textContent = (cents >= 0 ? '+' : '') + cents + ' ¢';
+        document.getElementById('detectedDisplay').textContent = 'detectada: ' + note;
+        document.getElementById('tunerBar').style.left = tunerBarPercent + '%';
+
+        // Update comparison panel
+        document.getElementById('cmpDetected').textContent = note;
+        updateMatchIndicator(note);
+      }
+    }
+
+    pitchDetectionFrame = requestAnimationFrame(detectFrame);
+  }
+
+  detectFrame();
+}
+
+/**
+ * Updates the ✅/❌ match indicator between the score note and played note.
+ * Enharmonic equivalents are treated as equal (e.g. Bb4 == A#4).
+ * Octave numbers are preserved — G4 ≠ G5.
+ *
+ * @param {string} [latestDetectedNote] — if omitted, reads from the DOM
+ */
+function updateMatchIndicator(latestDetectedNote) {
+  const targetNote   = document.getElementById('cmpTarget').textContent;
+  const detectedNote = latestDetectedNote || document.getElementById('cmpDetected').textContent;
+  const indicator    = document.getElementById('matchIcon');
+
+  if (targetNote === '—' || detectedNote === '—') {
+    indicator.textContent = '—';
+    return;
+  }
+
+  // Normalize: resolve Bb→A# for comparison, keep octave intact
+  const normalizeNote = (note) => note.replace('b', '#').toUpperCase();
+  const isMatch = normalizeNote(targetNote) === normalizeNote(detectedNote);
+
+  indicator.textContent  = isMatch ? '✅' : '❌';
+  indicator.style.color  = isMatch ? 'var(--good)' : 'var(--danger)';
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  6. THEME TOGGLE
+//
+//  Light/dark mode is implemented entirely via CSS custom properties (variables)
+//  scoped to :root (dark, default) and html.light (light). Toggling the class
+//  on <html> switches all colors simultaneously.
+//  OSMD renders a white-background SVG by default; in dark mode we apply
+//  `filter: invert(1) hue-rotate(180deg)` via CSS to flip it to dark-on-dark.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Whether the app is currently in dark mode (true = dark, false = light). */
+let isDarkMode = true;
+
+/**
+ * Applies the current theme by toggling the .light class on <html> and
+ * re-rendering the score (to ensure OSMD picks up the new background).
+ */
+function applyTheme() {
+  if (isDarkMode) {
+    document.documentElement.classList.remove('light');
+    document.getElementById('btnTheme').textContent = '☀️ Light';
+  } else {
+    document.documentElement.classList.add('light');
+    document.getElementById('btnTheme').textContent = '🌙 Dark';
+  }
+
+  // Re-render so OSMD redraws the SVG against the updated background color
+  if (scoreRenderer) {
+    try { scoreRenderer.render(); } catch { /* ignore if score not loaded */ }
+  }
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  DEMO SCORE — C Major scale across two octaves (C4 to C6)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const DEMO_MUSICXML = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="3.1">
+  <work><work-title>Escala de Dó — Demo FlutaScore</work-title></work>
+  <part-list><score-part id="P1"><part-name>Flauta Transversal</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions><key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>80</per-minute></metronome></direction-type><sound tempo="80"/></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+    </measure>
+    <measure number="2">
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+    </measure>
+    <measure number="3">
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>E</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>G</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+    </measure>
+    <measure number="4">
+      <note><pitch><step>A</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>B</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>
+      <note><pitch><step>C</step><octave>6</octave></pitch><duration>2</duration><type>half</type></note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
+    </measure>
+  </part>
+</score-partwise>`;
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EVENT WIRING
+// ─────────────────────────────────────────────────────────────────────────────
+
+// File upload: read MusicXML from disk and load it
+document.getElementById('fileInput').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  await loadScore(await file.text(), file.name);
+});
+
+// Playback controls
+document.getElementById('btnPlay').addEventListener('click', () => {
+  if (!isPlaybackActive) startPlayback();
+});
+document.getElementById('btnPause').addEventListener('click', () => {
+  pausePlayback();
+  stopAutoplay();
+});
+document.getElementById('btnStop').addEventListener('click', stopPlayback);
+
+// Microphone toggle
+document.getElementById('btnMic').addEventListener('click', () => {
+  isMicrophoneActive ? stopMicrophone() : startMicrophone();
+});
+
+// Demo score
+document.getElementById('btnDemo').addEventListener('click', () => {
+  loadScore(DEMO_MUSICXML, 'Escala de Dó (Demo)');
+});
+
+// Autoplay toggle (only active when microphone is on)
+document.getElementById('btnAutoplay').addEventListener('click', () => {
+  if (!isMicrophoneActive) return; // button is visually disabled
+
+  if (isAutoplayActive) {
+    stopAutoplay();
+    document.getElementById('bpmDisplay').textContent = '—';
+  } else {
+    startAutoplay();
+  }
+});
+
+// Theme toggle
+document.getElementById('btnTheme').addEventListener('click', () => {
+  isDarkMode = !isDarkMode;
+  applyTheme();
+});
+
+// Tempo slider
+document.getElementById('tempoSlider').addEventListener('input', (event) => {
+  beatsPerMinute = parseInt(event.target.value);
+  document.getElementById('tempoVal').textContent = beatsPerMinute;
+  document.getElementById('bpmDisplay').textContent = isPlaybackActive ? beatsPerMinute : '—';
+
+  // Restart the interval immediately so the new BPM takes effect now
+  if (isPlaybackActive) {
+    pausePlayback();
+    startPlayback();
+  }
+});
+
+// Manual step-through: click on score to advance one note at a time
+document.getElementById('osmdContainer').addEventListener('click', () => {
+  if (!scoreRenderer || isPlaybackActive) return;
+  if (!scoreRenderer.cursor.Iterator.EndReached) {
+    scoreRenderer.cursor.next();
+    syncCursorToUI();
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  UTILITIES
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Shows or hides the error alert banner at the top of the controls panel.
+ * @param {string} message — pass empty string to hide the alert
+ */
+function showAlert(message) {
+  const alertElement = document.getElementById('alertMsg');
+  alertElement.textContent = message;
+  alertElement.style.display = message ? 'block' : 'none';
+}
+</script>
+
+</body>
+</html>
