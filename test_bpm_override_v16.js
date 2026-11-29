@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const html = fs.readFileSync('flauta_osmd16.html', 'utf8');
+const html = fs.readFileSync('flauta_osmd20.html', 'utf8');
 const overrideState = html.match(/let isTempoOverriddenByUser = false;/);
 const shouldApplyScoreTempo = html.match(
   /function shouldApplyScoreTempo\(tempo\) \{[\s\S]*?\n\}/

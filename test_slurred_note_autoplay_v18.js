@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const html = fs.readFileSync('flauta_osmd18.html', 'utf8');
+const html = fs.readFileSync('flauta_osmd20.html', 'utf8');
 const tiedFromPrevious = html.match(
   /function isCurrentNoteTiedFromPrevious\(\) \{[\s\S]*?\n\}/
 );
@@ -26,6 +26,10 @@ const secondSlurredNote = {};
 const slur = { startNote: firstSlurredNote, endNote: secondSlurredNote };
 firstSlurredNote.slurs = [slur];
 secondSlurredNote.slurs = [slur];
+const voiceEntries = [{ notes: [firstSlurredNote] }, { notes: [secondSlurredNote] }];
+for (const note of [firstSlurredNote, secondSlurredNote]) {
+  note.voiceEntry = { parentVoice: { voiceEntries } };
+}
 
 const context = {
   scoreRenderer: {

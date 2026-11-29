@@ -2,12 +2,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const html = fs.readFileSync('flauta_osmd17.html', 'utf8');
+const html = fs.readFileSync('flauta_osmd20.html', 'utf8');
 const tiedFromPrevious = html.match(
   /function isCurrentNoteTiedFromPrevious\(\) \{[\s\S]*?\n\}/
 );
 const shouldWaitForRelease = html.match(
-  /function shouldWaitForNoteReleaseAfterAdvance\(isRest, continuesTie\) \{[\s\S]*?\n\}/
+  /function shouldWaitForNoteReleaseAfterAdvance\(isRest, continuesLegato\) \{[\s\S]*?\n\}/
 );
 
 assert.ok(tiedFromPrevious, 'tie-continuation helper must exist');
@@ -49,7 +49,7 @@ assert.equal(
 
 assert.match(
   html,
-  /const continuesTie = isCurrentNoteTiedFromPrevious\(\);[\s\S]*?autoplayWaitingForNoteRelease = shouldWaitForNoteReleaseAfterAdvance\(isRest, continuesTie\);/,
+  /const continuesLegato = isCurrentNoteLegatoFromPrevious\(\);[\s\S]*?autoplayWaitingForNoteRelease = shouldWaitForNoteReleaseAfterAdvance\(isRest, continuesLegato\);/,
   'cursor advance must use the tied-note release policy'
 );
 
